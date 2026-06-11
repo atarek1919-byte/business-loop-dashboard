@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Loop — داش بورد التأجير</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <img src="/logo.svg" alt="Business Loop" class="topbar-logo">
+    <h1>Business Loop <span class="muted-light">| داش بورد التأجير</span></h1>
+    <span id="roleBadge" class="badge-role"></span>
+    <div class="spacer"></div>
+    <span id="userName" class="muted"></span>
+    <button id="logoutBtn" class="btn btn-light btn-sm">تسجيل خروج</button>
+  </header>
+
+  <main>
+    <!-- stat cards -->
+    <div id="stats" class="stats"></div>
+
+    <!-- manager: per-rep summary -->
+    <section id="repSummaryPanel" class="panel hidden">
+      <div class="panel-head">
+        <h2>👥 ملخص أداء التيم</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>السيلز</th><th>الليدات</th><th>المكالمات</th><th>مكالمات النهاردة</th>
+              <th>زيارات</th><th>عروض</th><th>ميتنجات</th><th>قيد الشغل</th>
+              <th>تعاقدات</th><th>ملغي</th><th>معدل الإغلاق</th><th>مساحة مؤجرة م²</th><th>آخر نشاط</th>
+            </tr>
+          </thead>
+          <tbody id="repSummaryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- leads -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>🏢 الليدات</h2>
+        <select id="filterRep" class="hidden"></select>
+        <select id="filterStatus">
+          <option value="">كل الحالات</option>
+          <option value="new">جديد</option>
+          <option value="contacted">تم الاتصال</option>
+          <option value="followup">متابعة</option>
+          <option value="negotiation">تفاوض</option>
+          <option value="won">تم التعاقد</option>
+          <option value="lost">ملغي</option>
+        </select>
+        <input type="search" id="searchBox" placeholder="🔍 ابحث باسم المستأجر / البراند / التليفون" style="max-width:280px;margin-top:0">
+        <div class="spacer"></div>
+        <button id="addLeadBtn" class="btn btn-primary btn-sm">+ إضافة ليد</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th><th>المصدر</th><th>المشروع</th><th>المستأجر</th><th>التليفون</th>
+              <th>البراند</th><th>الكاتيجوري</th><th>م²</th><th>الوحدة</th>
+              <th id="repColHead" class="hidden">السيلز</th>
+              <th>الحالة</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="leadsBody"></tbody>
+        </table>
+        <div id="leadsEmpty" class="empty hidden">لسه مفيش ليدات — ابدأ بإضافة أول ليد 👆</div>
+      </div>
+    </section>
+
+    <!-- recent activity -->
+    <section class="panel">
+      <div class="panel-head"><h2>🕒 آخر الأنشطة</h2></div>
+      <ul id="feed" class="feed"></ul>
+      <div id="feedEmpty" class="empty hidden">مفيش أنشطة مسجلة لسه</div>
+    </section>
+
+    <!-- manager: users -->
+    <section id="usersPanel" class="panel hidden">
+      <div class="panel-head">
+        <h2>🔑 حسابات التيم</h2>
+        <div class="spacer"></div>
+        <button id="addUserBtn" class="btn btn-primary btn-sm">+ إضافة حساب</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- shared datalists for quick entry -->
+  <datalist id="sourceList">
+    <option value="Facebook"></option><option value="Instagram"></option>
+    <option value="TikTok"></option><option value="Google"></option>
+    <option value="مكالمة واردة"></option><option value="Walk-in"></option>
+    <option value="Broker"></option><option value="ترشيح"></option>
+    <option value="معرض"></option><option value="LinkedIn"></option>
+  </datalist>
+  <datalist id="categoryList">
+    <option value="F&B"></option><option value="Fashion"></option>
+    <option value="Supermarket"></option><option value="Pharmacy"></option>
+    <option value="Clinic"></option><option value="Gym"></option>
+    <option value="Bank"></option><option value="Electronics"></option>
+    <option value="Services"></option><option value="Entertainment"></option>
+    <option value="Office"></option><option value="Education"></option>
+  </datalist>
+  <datalist id="projectList"></datalist>
+
+  <!-- modal container (filled by app.js) -->
+  <div id="modalRoot"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

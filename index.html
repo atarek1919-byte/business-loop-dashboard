@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الدخول — Business Loop</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <img src="/logo.svg" alt="Business Loop" class="login-logo-img">
+    <div class="brand-name">Business Loop</div>
+    <div class="brand-sub">INTERNATIONAL</div>
+    <p class="muted">داش بورد متابعة التأجير — سجّل دخولك</p>
+    <form id="loginForm">
+      <label>اسم المستخدم
+        <input type="text" id="username" autocomplete="username" required>
+      </label>
+      <label>كلمة المرور
+        <input type="password" id="password" autocomplete="current-password" required>
+      </label>
+      <div id="loginError" class="error-msg hidden"></div>
+      <button type="submit" class="btn btn-primary btn-block">دخول</button>
+    </form>
+  </div>
+  <script>
+    // already logged in? go straight to the dashboard
+    fetch('/api/me').then(r => { if (r.ok) location.href = '/dashboard.html'; });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          password: document.getElementById('password').value,
+        }),
+      });
+      if (r.ok) { location.href = '/dashboard.html'; return; }
+      const data = await r.json().catch(() => ({}));
+      errEl.textContent = data.error || 'حصل خطأ، حاول تاني';
+      errEl.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

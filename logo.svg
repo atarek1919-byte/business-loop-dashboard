@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 110">
+  <!-- Business Loop infinity mark -->
+  <g fill="none" stroke="#29A9E1" stroke-width="18">
+    <circle cx="72" cy="55" r="40"/>
+    <circle cx="148" cy="55" r="40"/>
+  </g>
+  <!-- white break to create the interlock effect -->
+  <path d="M 46 30 C 85 48, 135 62, 174 80" stroke="#ffffff" stroke-width="30" fill="none" stroke-linecap="round"/>
+  <!-- center swoosh -->
+  <path d="M 50 33 C 88 50, 132 60, 170 77" stroke="#29A9E1" stroke-width="15" fill="none" stroke-linecap="round"/>
+</svg>
