@@ -274,6 +274,125 @@ async function detailsModal(leadId) {
     <div class="modal-actions"><button class="btn btn-light" onclick="closeModal()">إغلاق</button></div>`, true);
 }
 
+// ---------- export & report ----------
+function currentFilterQuery(extra = {}) {
+  const params = new URLSearchParams();
+  const rep = document.getElementById('filterRep').value;
+  const status = document.getElementById('filterStatus').value;
+  if (rep) params.set('user_id', rep);
+  if (status) params.set('status', status);
+  for (const [k, v] of Object.entries(extra)) if (v) params.set(k, v);
+  const s = params.toString();
+  return s ? '?' + s : '';
+}
+
+function exportExcel(from, to) {
+  // navigating to the endpoint triggers the file download (cookie auth)
+  location.href = '/api/export.csv' + currentFilterQuery({ from, to });
+}
+
+function renderReportHtml(d) {
+  const t = d.perRep.reduce((acc, r) => ({
+    new_leads: acc.new_leads + r.new_leads, calls: acc.calls + r.calls, visits: acc.visits + r.visits,
+    meetings: acc.meetings + r.meetings, proposals: acc.proposals + r.proposals,
+    won_deals: acc.won_deals + r.won_deals, won_area: acc.won_area + r.won_area,
+  }), { new_leads: 0, calls: 0, visits: 0, meetings: 0, proposals: 0, won_deals: 0, won_area: 0 });
+
+  return `
+    <div class="report">
+      <p class="muted">الفترة: ${esc(d.from)} → ${esc(d.to)}</p>
+      <div class="report-cards">
+        <div><b>${t.new_leads}</b><span>ليدات جديدة</span></div>
+        <div><b>${t.calls}</b><span>مكالمات</span></div>
+        <div><b>${t.visits}</b><span>زيارات</span></div>
+        <div><b>${t.meetings}</b><span>ميتنجات</span></div>
+        <div><b>${t.proposals}</b><span>عروض</span></div>
+        <div><b>${t.won_deals}</b><span>تعاقدات</span></div>
+        <div><b>${fmtNum(t.won_area)}</b><span>مساحة متعاقدة م²</span></div>
+      </div>
+      <h4>الأداء بالتفصيل</h4>
+      <table class="report-table">
+        <thead><tr><th>السيلز</th><th>ليدات جديدة</th><th>مكالمات</th><th>زيارات</th>
+          <th>ميتنجات</th><th>عروض</th><th>تعاقدات</th><th>مساحة م²</th></tr></thead>
+        <tbody>${d.perRep.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.new_leads}</td><td>${r.calls}</td>
+          <td>${r.visits}</td><td>${r.meetings}</td><td>${r.proposals}</td><td>${r.won_deals}</td>
+          <td>${fmtNum(r.won_area)}</td></tr>`).join('')}</tbody>
+      </table>
+      <h4>توزيع حالات الليدات (اللي اتضافت في الفترة)</h4>
+      <div class="report-chips">${d.statusBreakdown.length
+        ? d.statusBreakdown.map((s) => `<span class="chip ${esc(s.status)}">${STATUS_LABELS[s.status] || s.status}: ${s.c}</span>`).join(' ')
+        : '<span class="muted">مفيش ليدات في الفترة دي</span>'}</div>
+      <h4>التعاقدات اللي تمت في الفترة</h4>
+      ${d.wonList.length ? `<table class="report-table">
+        <thead><tr><th>المستأجر</th><th>البراند</th><th>المشروع</th><th>الوحدة</th><th>المساحة م²</th><th>السيلز</th></tr></thead>
+        <tbody>${d.wonList.map((w) => `<tr><td>${esc(w.tenant_name)}</td><td>${dash(w.brand_name)}</td>
+          <td>${dash(w.project)}</td><td>${dash(w.unit_no)}</td><td>${w.area_m2 ? fmtNum(w.area_m2) : '—'}</td>
+          <td>${esc(w.rep_name)}</td></tr>`).join('')}</tbody>
+      </table>` : '<p class="muted">مفيش تعاقدات في الفترة دي</p>'}
+    </div>`;
+}
+
+function printReport(html, from, to) {
+  const w = window.open('', '_blank');
+  if (!w) { alert('اسمح بالنوافذ المنبثقة عشان الطباعة'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+    <title>تقرير Business Loop — ${esc(from)} إلى ${esc(to)}</title>
+    <style>
+      body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a;padding:24px;}
+      h2{margin:0 0 2px;color:#1b8ec4;} h4{margin:18px 0 8px;}
+      .muted{color:#64748b;font-size:13px;}
+      table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;}
+      th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:right;}
+      th{background:#f1f5f9;}
+      .report-cards{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;}
+      .report-cards div{border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;text-align:center;}
+      .report-cards b{display:block;font-size:20px;color:#1b8ec4;}
+      .report-cards span{font-size:11.5px;color:#64748b;}
+      .chip{display:inline-block;border:1px solid #cbd5e1;border-radius:99px;padding:2px 10px;font-size:12px;margin:2px;}
+    </style></head><body>
+    <h2>Business Loop International</h2>
+    <div class="muted">تقرير أداء التأجير — اتطبع يوم ${new Date().toLocaleDateString('ar-EG')}</div>
+    ${html}
+    </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => w.print(), 400);
+}
+
+function reportModal() {
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + '01';
+  const modal = openModal(`
+    <h3>📊 تقرير الأداء</h3>
+    <form id="reportForm">
+      <div class="row">
+        <label>من <input type="date" name="from" value="${monthStart}"></label>
+        <label>إلى <input type="date" name="to" value="${today}"></label>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">عرض التقرير</button>
+        <button type="button" id="repPrint" class="btn btn-light hidden">🖨️ طباعة</button>
+        <button type="button" id="repExport" class="btn btn-light hidden">⬇️ تنزيل Excel</button>
+        <button type="button" class="btn btn-light" onclick="closeModal()">إغلاق</button>
+      </div>
+    </form>
+    <div id="reportArea"></div>`, true);
+  modal.querySelector('#reportForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const from = fd.get('from'), to = fd.get('to');
+    const data = await api(`/api/report?from=${from}&to=${to}`);
+    const html = renderReportHtml(data);
+    modal.querySelector('#reportArea').innerHTML = html;
+    const printBtn = modal.querySelector('#repPrint');
+    const exportBtn = modal.querySelector('#repExport');
+    printBtn.classList.remove('hidden');
+    exportBtn.classList.remove('hidden');
+    printBtn.onclick = () => printReport(html, from, to);
+    exportBtn.onclick = () => exportExcel(from, to);
+  });
+}
+
 // ---------- activity feed ----------
 async function loadFeed() {
   const rows = await api('/api/activities/recent');
@@ -422,6 +541,8 @@ function refreshAll() {
   }
 
   document.getElementById('addLeadBtn').addEventListener('click', () => leadFormModal(null));
+  document.getElementById('exportBtn').addEventListener('click', () => exportExcel());
+  document.getElementById('reportBtn').addEventListener('click', reportModal);
   document.getElementById('filterStatus').addEventListener('change', loadLeads);
   document.getElementById('filterRep').addEventListener('change', loadLeads);
   document.getElementById('searchBox').addEventListener('input', () => loadLeads());

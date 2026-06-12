@@ -364,6 +364,79 @@ async function handleApi(req, res, urlPath) {
     return send(res, 200, perRep.filter((r) => r.id === me.id));
   }
 
+  // --- export to Excel (CSV) ---
+  if (urlPath === '/api/export.csv' && method === 'GET') {
+    const p = url.searchParams;
+    const where = [];
+    const params = [];
+    const add = (sql, val) => { params.push(val); where.push(sql.replace('$N', '$' + params.length)); };
+    if (me.role === 'manager') {
+      if (p.get('user_id')) add('l.user_id = $N', Number(p.get('user_id')));
+    } else {
+      add('l.user_id = $N', me.id);
+    }
+    if (p.get('status') && VALID_STATUS.includes(p.get('status'))) add('l.status = $N', p.get('status'));
+    if (p.get('from')) add('l.lead_date >= $N', p.get('from'));
+    if (p.get('to')) add('l.lead_date <= $N', p.get('to'));
+    const rows = (await q(`
+      SELECT l.*, u.name AS rep_name FROM leads l JOIN users u ON u.id = l.user_id
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.lead_date DESC, l.id DESC
+    `, params)).rows;
+    const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const header = ['التاريخ', 'المصدر', 'المشروع', 'السيلز', 'Lead Call', 'اسم المستأجر', 'التليفون',
+      'اسم البراند', 'الكاتيجوري', 'المساحة م2', 'رقم الوحدة', 'الحالة', 'الزيارة', 'العرض', 'الفيدباك',
+      '1st Call', 'تاريخ 1st Call', '2nd Call', 'تاريخ 2nd Call', '3rd Call', 'تاريخ 3rd Call', 'الميتنج', 'تاريخ الميتنج'];
+    const lines = rows.map((l) => [l.lead_date, l.source, l.project, l.rep_name, l.lead_call, l.tenant_name,
+      l.phone, l.brand_name, l.category, l.area_m2 || '', l.unit_no, STATUS_AR[l.status], l.visit, l.proposal,
+      l.feedback, l.call1, l.call1_date, l.call2, l.call2_date, l.call3, l.call3_date, l.meeting, l.meeting_date,
+    ].map(cell).join(','));
+    const csv = '﻿' + 'sep=,\r\n' + header.map(cell).join(',') + '\r\n' + lines.join('\r\n');
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="business-loop-leads-${new Date().toISOString().slice(0, 10)}.csv"`,
+    });
+    return res.end(csv);
+  }
+
+  // --- period report ---
+  if (urlPath === '/api/report' && method === 'GET') {
+    const from = url.searchParams.get('from') || '0001-01-01';
+    const to = url.searchParams.get('to') || '9999-12-31';
+    const repWhere = me.role === 'manager' ? '' : 'AND u.id = $3';
+    const repParams = me.role === 'manager' ? [from, to] : [from, to, me.id];
+    const perRep = (await q(`
+      SELECT u.id, u.name,
+        (SELECT COUNT(*)::int FROM leads l WHERE l.user_id = u.id AND l.lead_date BETWEEN $1 AND $2) AS new_leads,
+        (SELECT COUNT(*)::int FROM activities a WHERE a.user_id = u.id AND a.type = 'call'
+           AND a.created_at::date BETWEEN $1::date AND $2::date) AS calls,
+        (SELECT COUNT(*)::int FROM activities a WHERE a.user_id = u.id AND a.type = 'visit'
+           AND a.created_at::date BETWEEN $1::date AND $2::date) AS visits,
+        (SELECT COUNT(*)::int FROM activities a WHERE a.user_id = u.id AND a.type = 'meeting'
+           AND a.created_at::date BETWEEN $1::date AND $2::date) AS meetings,
+        (SELECT COUNT(*)::int FROM activities a WHERE a.user_id = u.id AND a.type = 'proposal'
+           AND a.created_at::date BETWEEN $1::date AND $2::date) AS proposals,
+        (SELECT COUNT(*)::int FROM leads l WHERE l.user_id = u.id AND l.status = 'won'
+           AND l.updated_at::date BETWEEN $1::date AND $2::date) AS won_deals,
+        (SELECT COALESCE(SUM(l.area_m2),0)::float8 FROM leads l WHERE l.user_id = u.id AND l.status = 'won'
+           AND l.updated_at::date BETWEEN $1::date AND $2::date) AS won_area
+      FROM users u WHERE u.role = 'sales' ${repWhere} ORDER BY won_deals DESC, calls DESC
+    `, repParams)).rows;
+
+    const scopeWhere = me.role === 'manager' ? '' : 'AND l.user_id = $3';
+    const scopeParams = me.role === 'manager' ? [from, to] : [from, to, me.id];
+    const statusBreakdown = (await q(`
+      SELECT status, COUNT(*)::int AS c FROM leads l
+      WHERE l.lead_date BETWEEN $1 AND $2 ${scopeWhere} GROUP BY status
+    `, scopeParams)).rows;
+    const wonList = (await q(`
+      SELECT l.tenant_name, l.brand_name, l.project, l.unit_no, l.area_m2, l.category, u.name AS rep_name
+      FROM leads l JOIN users u ON u.id = l.user_id
+      WHERE l.status = 'won' AND l.updated_at::date BETWEEN $1::date AND $2::date ${scopeWhere}
+      ORDER BY l.updated_at DESC
+    `, scopeParams)).rows;
+    return send(res, 200, { from, to, perRep, statusBreakdown, wonList });
+  }
+
   // --- users (manager only) ---
   if (urlPath === '/api/users' && method === 'GET') {
     if (me.role !== 'manager') return send(res, 403, { error: 'غير مسموح' });
